@@ -68,6 +68,12 @@ const MEDIA_BASKET_RANGES = Object.freeze([
   27269,
   28037,
   28805,
+  29573,
+  30341,
+  31109,
+  31877,
+  32645,
+  33413,
 ]);
 
 const VIDEO_BASKET_RANGES = Object.freeze([
