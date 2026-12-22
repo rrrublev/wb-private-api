@@ -113,6 +113,7 @@ dev
 .vscode
 capture
 .worktrees/
+review/
 
 # Antibot research & debug scripts (not for production)
 antibot/

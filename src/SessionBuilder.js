@@ -7,9 +7,10 @@ const Constants = require("./Constants");
 
 const TOKEN_FILE = path.resolve(__dirname, "../.wbaas_token");
 const DEVICE_ID_FILE = path.resolve(__dirname, "../.deviceid");
+let cachedDeviceId;
 
 /**
- * Возвращает стабильный deviceid, кешируя его в файле `.deviceid`.
+ * Возвращает стабильный deviceid, кешируя его в памяти и файле `.deviceid`.
  *
  * Воспроизводит алгоритм фронтенда WB (sessionService.getSession):
  * `site_` + UUID v4 без дефисов. На сайте значение хранится в
@@ -19,12 +20,18 @@ const DEVICE_ID_FILE = path.resolve(__dirname, "../.deviceid");
  * @returns {string}
  */
 function getDeviceId() {
+  if (cachedDeviceId) return cachedDeviceId;
+
   try {
     const cached = fs.readFileSync(DEVICE_ID_FILE, "utf8").trim();
-    if (/^site_[0-9a-f]{32}$/.test(cached)) return cached;
+    if (/^site_[0-9a-f]{32}$/.test(cached)) {
+      cachedDeviceId = cached;
+      return cachedDeviceId;
+    }
   } catch {}
 
   const deviceId = `site_${crypto.randomUUID().replace(/-/g, "")}`;
+  cachedDeviceId = deviceId;
   try {
     fs.writeFileSync(DEVICE_ID_FILE, deviceId, "utf8");
   } catch {}
@@ -142,7 +149,7 @@ class Session {
 
     const resolved = this.resolveUrl(url);
     const queryString = Object.keys(params).length
-      ? "?" + stringify(params, { arrayFormat: "comma", encode: false })
+      ? "?" + stringify(params, { arrayFormat: "comma" })
       : "";
     const fullUrl = resolved + queryString;
     this._logRequest("GET", fullUrl);

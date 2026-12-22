@@ -48,6 +48,7 @@ beforeEach(() => {
 
 afterEach(() => {
   jest.useRealTimers();
+  jest.restoreAllMocks();
 });
 
 // ---------------------------------------------------------------------------
@@ -83,6 +84,105 @@ describe("Session.get() — успешные запросы", () => {
     expect(result.status).toBe(200);
     expect(result.data).toEqual({ id: 1 });
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("Session.get() — кодирование параметров URL", () => {
+  test.each([
+    "джинсы мужские",
+    "джинсы мужские&fbrand=84375",
+    "джинсы мужские#1",
+    "джинсы мужские+modjimoda",
+    "джинсы мужские 50% / ?=",
+  ])("сохраняет запрос %s одним параметром и не теряет страницу", async (query) => {
+    const session = SessionBuilder.create({ retries: 0 });
+    mockFetch.mockResolvedValueOnce(makeResponse(200));
+
+    await session.get("https://test.com/search", { params: { query, page: 2 } });
+
+    const received = new URL(mockFetch.mock.calls[0][0]);
+    expect(received.searchParams.get("query")).toBe(query);
+    expect(received.searchParams.get("page")).toBe("2");
+    expect(received.searchParams.has("fbrand")).toBe(false);
+    expect(received.hash).toBe("");
+  });
+
+  test("сохраняет разделители артикулов после декодирования параметров", async () => {
+    const session = SessionBuilder.create({ retries: 0 });
+    mockFetch.mockResolvedValueOnce(makeResponse(200));
+
+    await session.get("https://test.com/cards", {
+      params: { nm: "435697969;435697968", ids: [79468, 84375] },
+    });
+
+    const received = new URL(mockFetch.mock.calls[0][0]);
+    expect(received.searchParams.get("nm")).toBe("435697969;435697968");
+    expect(received.searchParams.get("ids")).toBe("79468,84375");
+  });
+});
+
+describe("Session.get() — кеш deviceid", () => {
+  const fs = require("fs");
+  const crypto = require("crypto");
+  const isDeviceFile = file => String(file).endsWith(".deviceid");
+  let builder;
+  let isolatedFetch;
+
+  beforeEach(() => {
+    // Новый экземпляр модуля позволяет проверить первое получение deviceid.
+    jest.isolateModules(() => {
+      builder = require("../src/SessionBuilder");
+      isolatedFetch = require("undici").fetch;
+    });
+    isolatedFetch.mockResolvedValue(makeResponse(200));
+  });
+
+  async function requestFromTwoSessions() {
+    const first = builder.create({ retries: 0 });
+    const second = builder.create({ retries: 0 });
+    builder.setAntibotToken(first, "test-token");
+    builder.setAntibotToken(second, "test-token");
+    await first.get("https://search.wb.ru/search");
+    await first.get("https://search.wb.ru/search");
+    await second.get("https://search.wb.ru/search");
+    return isolatedFetch.mock.calls.map(([, options]) => options.headers.deviceid);
+  }
+
+  test("читает сохранённый идентификатор один раз для всех сессий", async () => {
+    const originalRead = fs.readFileSync.bind(fs);
+    const read = jest.spyOn(fs, "readFileSync").mockImplementation((file, ...args) =>
+      isDeviceFile(file) ? "site_0123456789abcdef0123456789abcdef\n" : originalRead(file, ...args));
+
+    expect(await requestFromTwoSessions()).toEqual([
+      "site_0123456789abcdef0123456789abcdef",
+      "site_0123456789abcdef0123456789abcdef",
+      "site_0123456789abcdef0123456789abcdef",
+    ]);
+    expect(read.mock.calls.filter(([file]) => isDeviceFile(file))).toHaveLength(1);
+  });
+
+  test.each([false, true])("сохраняет сгенерированный идентификатор в памяти, ошибка записи: %s", async (writeFails) => {
+    const originalRead = fs.readFileSync.bind(fs);
+    const originalWrite = fs.writeFileSync.bind(fs);
+    const read = jest.spyOn(fs, "readFileSync").mockImplementation((file, ...args) => {
+      if (isDeviceFile(file)) throw Object.assign(new Error("Missing deviceid"), { code: "ENOENT" });
+      return originalRead(file, ...args);
+    });
+    const write = jest.spyOn(fs, "writeFileSync").mockImplementation((file, ...args) => {
+      if (!isDeviceFile(file)) return originalWrite(file, ...args);
+      if (writeFails) throw Object.assign(new Error("Read-only store"), { code: "EACCES" });
+    });
+    jest.spyOn(crypto, "randomUUID")
+      .mockReturnValueOnce("01234567-89ab-4def-8123-456789abcdef")
+      .mockReturnValue("fedcba98-7654-4321-8123-456789abcdef");
+
+    expect(await requestFromTwoSessions()).toEqual([
+      "site_0123456789ab4def8123456789abcdef",
+      "site_0123456789ab4def8123456789abcdef",
+      "site_0123456789ab4def8123456789abcdef",
+    ]);
+    expect(read.mock.calls.filter(([file]) => isDeviceFile(file))).toHaveLength(1);
+    expect(write.mock.calls.filter(([file]) => isDeviceFile(file))).toHaveLength(1);
   });
 });
 
