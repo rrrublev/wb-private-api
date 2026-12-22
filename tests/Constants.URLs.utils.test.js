@@ -1,5 +1,6 @@
 /* eslint-disable no-undef */
 const Constants = require("../src/Constants");
+const { Card } = require("../src/Utils");
 
 describe("Утилиты для работы с URL из Constants", () => {
   describe("URL Builder - вспомогательные функции", () => {
@@ -142,44 +143,15 @@ describe("Утилиты для работы с URL из Constants", () => {
       });
     });
 
-    test("Корректное построение URL отзывов", () => {
-      const testCases = [
-        { imtId: 27334676, expectedPartition: "1" }, // Четный CRC16
-        { imtId: 12345678, expectedPartition: "2" }, // Нечетный CRC16
-      ];
-
-      testCases.forEach(({ imtId, expectedPartition }) => {
-        // Упрощенная логика определения партиции (как в WBProduct.js)
-        const crc16Arc = function (r) {
-          const numToUint8Array = function (r) {
-            const t = new Uint8Array(8);
-            for (let n = 0; n < 8; n++)
-              ((t[n] = r % 256), (r = Math.floor(r / 256)));
-            return t;
-          };
-
-          const t = numToUint8Array(r);
-          let n = 0;
-          for (let r = 0; r < t.length; r++) {
-            n ^= t[r];
-            for (let r = 0; r < 8; r++)
-              (1 & n) > 0 ? (n = (n >> 1) ^ 40961) : (n >>= 1);
-          }
-          return n;
-        };
-
-        const partition_id = crc16Arc(imtId) % 100 >= 50 ? "2" : "1";
-        const url = Constants.URLS.PRODUCT.FEEDBACKS.replace(
-          "{0}",
-          partition_id,
-        ).replace("{1}", imtId);
-
-        expect(url).toContain(`feedbacks${partition_id}.wb.ru`);
-        expect(url).toContain(`feedbacks/v2/${imtId}`);
-
-        console.log(`✅ Отзывы для IMT ${imtId}: партиция ${partition_id}`);
-        console.log(`   URL: ${url}`);
-      });
+    test.each([
+      [4497231913, "vol44/part4431/4431913", 4497231913],
+      ["584303139", "vol83/part8303/8303139", 584303139],
+      [14399999, "vol143/part14399/14399999", 14399999],
+      [14400000, "vol0/part0/0", 14400000],
+    ])("строит CDN URL отзывов для imt_id %s", (input, path, imtId) => {
+      expect(Card.feedbacksURL(input)).toBe(
+        `https://feedback01.wbbasket.ru/${path}/reviews/v1/ru/ru/imt/list/date/${imtId}.json`,
+      );
     });
   });
 

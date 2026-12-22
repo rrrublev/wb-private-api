@@ -200,7 +200,8 @@ const product = await WBProduct.create(12345678);
 |-------|-----------|----------|
 | `getStocks()` | `array` | Остатки на складах |
 | `getPromo()` | `object` | Участие в промо-акции |
-| `getFeedbacks()` | `WBFeedback[]` | Все отзывы о товаре |
+| `getFeedbacks()` | `WBFeedback[]` | Отзывы из текущей выдачи CDN для группы товаров (`imt_id`) |
+| `getFeedbacksData()` | `object\|null` | Ответ CDN с отзывами, рейтингом и счётчиками. `null`, если у товара нет `imt_id` |
 | `getQuestions()` | `object` | Все вопросы о товаре. Возвращает `{ items, totalQuestions, fetchedQuestions, truncated }` |
 | `getVideo(quality?)` | `object` | Видео товара. `quality` по умолчанию `"1440p"`. Возвращает `{ hasVideo, playlistUrl, hls, mp4Preview, duration, chunks }` |
 

@@ -1,5 +1,6 @@
 /* eslint-disable no-undef */
 const Constants = require("../src/Constants");
+const Utils = require("../src/Utils");
 const WBPrivateAPI = require("../src/WBPrivateAPI");
 const WBProduct = require("../src/WBProduct");
 const WBCatalog = require("../src/WBCatalog");
@@ -104,7 +105,6 @@ describe("Интеграционное тестирование URL с мето�
         return;
       }
 
-      const Utils = require("../src/Utils");
       
       try {
         // Генерируем URL изображения
@@ -137,7 +137,7 @@ describe("Интеграционное тестирование URL с мето�
         expect(Array.isArray(feedbacks)).toBeTruthy();
         
         // URL должен соответствовать константе
-        expect(Constants.URLS.PRODUCT.FEEDBACKS).toContain("feedbacks{0}.wb.ru");
+        expect(Utils.Card.feedbacksURL(product._rawResponse.imt_id)).toContain("feedback01.wbbasket.ru");
         
         console.log("✅ URL отзывов соответствует методу getFeedbacks");
       } catch (error) {
@@ -175,7 +175,7 @@ describe("Интеграционное тестирование URL с мето�
         "SUPPLIER.FILTERS": { url: Constants.URLS.SUPPLIER.FILTERS, expectedVersion: "v8" },
         "SUPPLIER.CATALOG": { url: Constants.URLS.SUPPLIER.CATALOG, expectedVersion: "v4" },
         "PRODUCT.DETAILS": { url: Constants.URLS.PRODUCT.DETAILS, expectedVersion: "v4" },
-        "PRODUCT.FEEDBACKS": { url: Constants.URLS.PRODUCT.FEEDBACKS, expectedVersion: "v2" },
+        "PRODUCT.FEEDBACKS_STATIC": { url: Constants.URLS.PRODUCT.FEEDBACKS_STATIC, expectedVersion: "v1" },
         "SEARCH.HINT": { url: Constants.URLS.SEARCH.HINT, expectedVersion: "v7" }
       };
 
@@ -201,8 +201,8 @@ describe("Интеграционное тестирование URL с мето�
         "search.wb.ru": ["SEARCH.EXACTMATCH"],
         "catalog.wb.ru": ["SUPPLIER.CATALOG", "SUPPLIER.FILTERS", "BRAND.CATALOG"],
         "card.wb.ru": ["PRODUCT.DETAILS", "PRODUCT.DELIVERYDATA", "SEARCH.LIST"],
-        "wb.ru": ["PRODUCT.FEEDBACKS", "SEARCH.HINT"],
-        "wbbasket.ru": ["BRAND.IMAGE", "PRODUCT.CARD", "PRODUCT.SELLERS", "IMAGES.TINY", "IMAGES.BIG", "IMAGES.SMALL", "IMAGES.MEDIUM"],
+        "wb.ru": ["SEARCH.HINT"],
+        "wbbasket.ru": ["BRAND.IMAGE", "PRODUCT.CARD", "PRODUCT.SELLERS", "PRODUCT.FEEDBACKS_STATIC", "IMAGES.TINY", "IMAGES.BIG", "IMAGES.SMALL", "IMAGES.MEDIUM"],
         "wbstatic.net": ["PRODUCT.CONTENT", "IMAGES.FEEDBACK_BASE"],
         "static-basket-01.wbbasket.ru": ["MAIN_MENU", "SUPPLIER.INFO"]
       };
