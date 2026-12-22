@@ -145,7 +145,7 @@ class Session {
 
   /** @returns {Promise<{status: number, data: any}>} */
   async get(url, options = {}) {
-    const { params = {}, headers = {}, retryOptions, responseType = "auto" } = options;
+    const { params = {}, headers = {}, retryOptions, responseType = "auto", omitCookies = false } = options;
 
     const resolved = this.resolveUrl(url);
     const queryString = Object.keys(params).length
@@ -164,6 +164,11 @@ class Session {
       ...(isInternal ? { deviceid: getDeviceId() } : {}),
       ...headers,
     };
+    if (omitCookies) {
+      for (const name of Object.keys(mergedHeaders)) {
+        if (name.toLowerCase() === "cookie") delete mergedHeaders[name];
+      }
+    }
 
     const retries = retryOptions?.retries ?? this._config.retries;
     const retryCondition =

@@ -73,7 +73,7 @@ describe("Проверка класса WBProduct", () => {
   });
 
   test(
-    "Проверка метода .getFeedbacks() на возврат всех отзывов",
+    "Проверка метода .getFeedbacks() на возврат отзывов из CDN",
     async () => {
       if (!product) return;
       try {

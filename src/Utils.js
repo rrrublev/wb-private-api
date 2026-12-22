@@ -30,6 +30,17 @@ const imageURL = (productId, imageType = "SMALL", order = 1) => {
   return `${format(URL, basket, vol, part, productId, order)}?r=${random}`;
 };
 
+const feedbacksURL = (imtId) => {
+  const id = Number(imtId);
+  if (!Number.isSafeInteger(id) || id <= 0) throw new TypeError("Invalid imt_id");
+
+  // WB's newFeedbackStaticShards assigns volumes 0–143 to feedback01.
+  const localId = id % 14_400_000;
+  const vol = Math.floor(localId / 100_000);
+  const part = Math.floor(localId / 1_000);
+  return format(Constants.URLS.PRODUCT.FEEDBACKS_STATIC, vol, part, localId, id);
+};
+
 /**
  * Generates a video URL for a WB product.
  * Mirrors WB's own urlVideoProduct() from their frontend JS.
@@ -80,6 +91,7 @@ const getQueryIdForSearch = function () {
 const Utils = {
   Card: {
     imageURL,
+    feedbacksURL,
     getBasketNumber,
     videoURL,
     getVideoBasket,

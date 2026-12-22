@@ -18,9 +18,9 @@ if (token) {
 // и { status } на HTTP-ошибке (403, 404 и т.п.).
 // Session.get() сам применяет toProxyUrl при наличии токена.
 // Сетевые ошибки (DNS, timeout) бросает дальше — тест их ловит и пропускает.
-async function httpGet(url, { params = {}, headers = {} } = {}) {
+async function httpGet(url, options = {}) {
   try {
-    return await wbapi.session.get(url, { params, headers, retryOptions: { retries: 0 } });
+    return await wbapi.session.get(url, { ...options, retryOptions: { retries: 0 } });
   } catch (error) {
     if (error.response?.status) return { status: error.response.status };
     throw error;
@@ -59,8 +59,7 @@ const TEST_DATA = {
     invalid: [999999999]
   },
   keywords: ["швабра zetter", "футболка", "телефон"],
-  imtIds: [27334676, 12345678],
-  partitionIds: ["1", "2"]
+  imtIds: [27334676, 12345678]
 };
 
 describe("Тестирование URL из Constants.js", () => {
@@ -254,24 +253,22 @@ describe("Тестирование URL из Constants.js", () => {
     }, 15000);
 
     test("Проверка URL отзывов товара", async () => {
-      const imtId = TEST_DATA.imtIds[0];
-      const partitionId = TEST_DATA.partitionIds[0];
-      const url = Constants.URLS.PRODUCT.FEEDBACKS
-        .replace("{0}", partitionId)
-        .replace("{1}", imtId);
+      const imtId = 4497231913;
+      const url = Utils.Card.feedbacksURL(imtId);
       let result;
       try {
-        result = await httpGet(url);
+        result = await httpGet(url, { omitCookies: true });
       } catch (error) {
-        console.log(`⚠️  PRODUCT.FEEDBACKS недоступен (сеть): ${error.message}`);
+        console.log(`⚠️  PRODUCT.FEEDBACKS_STATIC недоступен (сеть): ${error.message}`);
         return;
       }
       expect([200, 404]).toContain(result.status);
       if (result.status === 200) {
         // Структура: { feedbacks, feedbackCount, valuation, ... }
+        expect(result.data.imtId).toBe(imtId);
         expect(typeof result.data.feedbackCount).toBe("number");
       }
-      console.log(`✅ PRODUCT.FEEDBACKS: ${url} (${result.status})`);
+      console.log(`✅ PRODUCT.FEEDBACKS_STATIC: ${url} (${result.status})`);
     }, 15000);
 
     test("Проверка URL вопросов товара", async () => {
@@ -413,6 +410,7 @@ describe("Тестирование URL из Constants.js", () => {
         { path: "PRODUCT.CARD",      url: Constants.URLS.PRODUCT.CARD,      placeholders: ["{0}", "{1}", "{2}", "{3}"] },
         { path: "PRODUCT.SELLERS",   url: Constants.URLS.PRODUCT.SELLERS,   placeholders: ["{0}", "{1}", "{2}", "{3}"] },
         { path: "PRODUCT.FEEDBACKS", url: Constants.URLS.PRODUCT.FEEDBACKS, placeholders: ["{0}", "{1}"] },
+         { path: "PRODUCT.FEEDBACKS_STATIC", url: Constants.URLS.PRODUCT.FEEDBACKS_STATIC, placeholders: ["{0}", "{1}", "{2}", "{3}"] },
         { path: "IMAGES.BIG",        url: Constants.URLS.IMAGES.BIG,        placeholders: ["{0}", "{1}", "{2}", "{3}", "{4}"] }
       ];
 

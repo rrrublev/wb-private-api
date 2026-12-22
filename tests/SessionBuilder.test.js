@@ -85,6 +85,22 @@ describe("Session.get() — успешные запросы", () => {
     expect(result.data).toEqual({ id: 1 });
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
+
+  test("опция omitCookies исключает Cookie из одного запроса", async () => {
+    const session = SessionBuilder.create();
+    session.defaults.headers.common.Cookie = "session=test";
+    mockFetch.mockResolvedValueOnce(makeResponse(200)).mockResolvedValueOnce(makeResponse(200));
+
+    await session.get("https://cdn.example.com/reviews", {
+      omitCookies: true,
+      headers: { cookie: "other=test" },
+    });
+    await session.get("https://example.com");
+
+    expect(mockFetch.mock.calls[0][1].headers).not.toHaveProperty("Cookie");
+    expect(mockFetch.mock.calls[0][1].headers).not.toHaveProperty("cookie");
+    expect(mockFetch.mock.calls[1][1].headers.Cookie).toBe("session=test");
+  });
 });
 
 describe("Session.get() — кодирование параметров URL", () => {

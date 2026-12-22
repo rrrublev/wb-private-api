@@ -107,6 +107,7 @@ dist
 .continue
 .claude
 .mimocode
+.agents
 
 # Dev
 dev

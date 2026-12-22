@@ -4,23 +4,7 @@ const Constants = require("./Constants");
 const SessionBuilder = require("./SessionBuilder");
 const WBFeedback = require("./WBFeedback");
 const WBQuestion = require("./WBQuestion");
-const { getBasketNumber, videoURL } = require("./Utils").Card;
-
-function numToUint8Array(r) {
-  const t = new Uint8Array(8);
-  for (let n = 0; n < 8; n++) ((t[n] = r % 256), (r = Math.floor(r / 256)));
-  return t;
-}
-
-function crc16Arc(r) {
-  const t = numToUint8Array(r);
-  let n = 0;
-  for (let i = 0; i < t.length; i++) {
-    n ^= t[i];
-    for (let j = 0; j < 8; j++) (1 & n) > 0 ? (n = (n >> 1) ^ 40961) : (n >>= 1);
-  }
-  return n;
-}
+const { feedbacksURL, getBasketNumber, videoURL } = require("./Utils").Card;
 
 class WBProduct {
   stocks = [];
@@ -151,20 +135,21 @@ class WBProduct {
   }
 
   /**
-   * It gets all feedbacks.
-   * @param [page=0] - page number
-   * @returns An array of WBFeedback objects
+   * Fetches the reviews and statistics available in the product group's CDN snapshot.
+   * @returns {Promise<object|null>}
    */
+  async getFeedbacksData() {
+    const imtId = this.imt_id ?? this._rawResponse.imt_id;
+    if (!imtId) return null;
+
+    const { data } = await this.session.get(feedbacksURL(imtId), { omitCookies: true });
+    return data;
+  }
+
+  /** @returns {Promise<WBFeedback[]>} */
   async getFeedbacks() {
-    const imt_id = this.imt_id ?? this._rawResponse.imt_id;
-    if (!imt_id) {
-      this.feedbacks = [];
-      return [];
-    }
-    const partition_id = crc16Arc(imt_id) % 100 >= 50 ? "2" : "1";
-    const url = format(Constants.URLS.PRODUCT.FEEDBACKS, partition_id, imt_id);
-    const res = await this.session.get(url);
-    this.feedbacks = (res.data.feedbacks || []).map((fb) => new WBFeedback(fb));
+    const data = await this.getFeedbacksData();
+    this.feedbacks = (data?.feedbacks ?? []).map((fb) => new WBFeedback(fb));
     return this.feedbacks;
   }
 

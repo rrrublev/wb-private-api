@@ -130,6 +130,7 @@ module.exports = {
       DETAILS: "https://card.wb.ru/cards/v4/detail",
       DETAILS_INTERNAL: "https://www.wildberries.ru/__internal/card/cards/v4/detail",
       FEEDBACKS: "https://feedbacks{0}.wb.ru/feedbacks/v2/{1}",
+      FEEDBACKS_STATIC: "https://feedback01.wbbasket.ru/vol{0}/part{1}/{2}/reviews/v1/ru/ru/imt/list/date/{3}.json",
       QUESTIONS: "https://questions.wildberries.ru/api/v1/questions",
       DELIVERYDATA: "https://card.wb.ru/cards/list",
     },
@@ -1270,5 +1271,5 @@ module.exports = {
     MALE: "male",
     COMMON: "common",
   },
-  USERAGENT: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+  USERAGENT: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36",
 };
