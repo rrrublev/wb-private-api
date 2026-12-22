@@ -7,17 +7,41 @@ on:
       - package.json
 
 permissions:
-  contents: write
-  id-token: write
-  pull-requests: read
+  contents: read
 
 concurrency:
   group: release-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
-  release:
+  check-version:
     runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.version.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+
+      - name: Check whether the package version changed
+        id: version
+        shell: bash
+        run: |
+          before="$(git show "$GITHUB_SHA^:package.json" | jq -er '.version | strings')"
+          after="$(jq -er '.version | strings' package.json)"
+          if [ "$before" != "$after" ]; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  release:
+    needs: check-version
+    if: needs.check-version.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      id-token: write
+      pull-requests: read
     steps:
       - name: Create GitHub App token
         id: app-token
@@ -76,7 +100,7 @@ jobs:
           package-manager-cache: false
 
       # npm 11.5.1+ is required for npm trusted publishing via OIDC.
-      - run: npm install --global npm@11.5.1
+      - run: npm install --global npm@11.21.3
       - run: npm --version
       - run: npm ci
       - run: npm test
