@@ -33,13 +33,13 @@
   },
   "homepage": "https://github.com/rrrublev/wb-private-api#readme",
   "dependencies": {
-    "qs": "^6.15.1",
+    "qs": "^6.17.2",
     "string-format": "^2.0.0",
-    "undici": "^8.2.0"
+    "undici": "^8.14.1"
   },
   "devDependencies": {
-    "jest": "^30.3.0",
-    "jsdom": "^29.1.1",
-    "patchright": "^1.59.4"
+    "jest": "^30.5.2",
+    "jsdom": "^31.3.0",
+    "patchright": "^1.66.1"
   }
 }
