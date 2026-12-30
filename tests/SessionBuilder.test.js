@@ -10,11 +10,11 @@ const SessionBuilder = require("../src/SessionBuilder");
 
 // Формирует минимальный mock ответа с нужным статусом.
 // Для 2xx добавляет headers и json — они читаются в Session.get().
-function makeResponse(status, data = {}) {
+function makeResponse(status, data = {}, headers = {}) {
   const ok = status >= 200 && status < 300;
   return {
     status,
-    headers: { get: () => (ok ? "application/json" : null) },
+    headers: { get: name => headers[name] ?? (name === "content-type" && ok ? "application/json" : null) },
     json: () => Promise.resolve(data),
     text: () => Promise.resolve(""),
   };
@@ -393,6 +393,135 @@ describe("Session.get() — HTTP retry (замечание 1, часть 1)", ()
     expect(error.message).toContain("429");
     expect(error.response.status).toBe(429);
     expect(mockFetch).toHaveBeenCalledTimes(3); // 1 + 2 retry
+  });
+});
+
+describe("Session — очередь запросов", () => {
+  test("запускает таймер GET и POST после освобождения слота, отдельно для каждого origin", async () => {
+    const session = SessionBuilder.create({ maxSockets: 1, retries: 0, timeout: 100 });
+    const timeout = jest.spyOn(AbortSignal, "timeout");
+    const slowResponse = makeResponse(200, {});
+    let finishBody;
+    slowResponse.json = () => new Promise(resolve => { finishBody = resolve; });
+    mockFetch.mockResolvedValueOnce(slowResponse)
+      .mockResolvedValueOnce(makeResponse(200))
+      .mockResolvedValueOnce(makeResponse(200));
+
+    const first = session.get("https://test.com/first");
+    const waiting = session.post("https://test.com:443/waiting", {});
+    const otherOrigin = session.get("https://other.test/parallel");
+    await otherOrigin;
+    await jest.advanceTimersByTimeAsync(200);
+
+    expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
+      "https://test.com/first",
+      "https://other.test/parallel",
+    ]);
+    expect(timeout).toHaveBeenCalledTimes(2);
+
+    finishBody({});
+    await Promise.all([first, waiting]);
+    expect(mockFetch).toHaveBeenLastCalledWith("https://test.com:443/waiting", expect.objectContaining({ method: "POST" }));
+    expect(timeout).toHaveBeenCalledTimes(3);
+  });
+
+  test("освобождает слот после ошибки чтения ответа", async () => {
+    const session = SessionBuilder.create({ maxSockets: 1, retries: 0 });
+    const badResponse = makeResponse(200);
+    badResponse.json = async () => { throw new SyntaxError("Bad JSON"); };
+    mockFetch.mockResolvedValueOnce(badResponse)
+      .mockResolvedValueOnce(makeResponse(200));
+
+    const [failure, next] = await Promise.allSettled([
+      session.get("https://test.com/invalid"),
+      session.get("https://test.com/next"),
+    ]);
+    expect(failure.reason).toBeInstanceOf(SyntaxError);
+    expect(next.value.status).toBe(200);
+  });
+
+  test("ждёт отмены непрочитанного тела, если retryCondition бросает ошибку", async () => {
+    const session = SessionBuilder.create({ maxSockets: 1, retries: 1 });
+    const response = makeResponse(429);
+    let finishCancel;
+    response.body = { cancel: jest.fn(() => new Promise(resolve => { finishCancel = resolve; })) };
+    mockFetch.mockResolvedValueOnce(response)
+      .mockResolvedValueOnce(makeResponse(200));
+    const policyError = new Error("Retry policy failed");
+
+    const failed = session.get("https://test.com/limited", {
+      retryOptions: { retryCondition: () => { throw policyError; } },
+    });
+    const waiting = session.get("https://test.com/next");
+    const results = Promise.allSettled([failed, waiting]);
+    await jest.advanceTimersByTimeAsync(0);
+
+    expect(response.body.cancel).toHaveBeenCalledTimes(1);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    finishCancel();
+    const [failure, next] = await results;
+    expect(failure.reason).toBe(policyError);
+    expect(next.value.status).toBe(200);
+  });
+});
+
+describe("Session — Retry-After", () => {
+  test.each([
+    ["get", 429, "12", 12000],
+    ["post", 503, "Thu, 01 Jan 2026 00:00:04 GMT", 4000],
+    ["get", 429, "2147484", 2147484000],
+  ])("ждёт указанное сервером время для %s при %i и Retry-After %s", async (method, status, header, delay) => {
+    jest.setSystemTime(new Date("2026-01-01T00:00:00Z"));
+    const session = SessionBuilder.create({ retries: 1 });
+    mockFetch
+      .mockResolvedValueOnce(makeResponse(status, {}, { "retry-after": header }))
+      .mockResolvedValueOnce(makeResponse(200));
+
+    const pending = session[method]("https://test.com/limited");
+    await jest.advanceTimersByTimeAsync(delay - 1);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
+    expect((await pending).status).toBe(200);
+  });
+
+  test.each([
+    ["отсутствует", undefined],
+    ["содержит текст", "invalid"],
+    ["содержит дробное число", "0.5"],
+    ["содержит отрицательное число", "-1"],
+    ["выходит за пределы представимых значений", "9".repeat(400)],
+  ])("использует обычный backoff, если Retry-After %s", async (_, header) => {
+    jest.spyOn(Math, "random").mockReturnValue(0);
+    const session = SessionBuilder.create({ retries: 1 });
+    mockFetch
+      .mockResolvedValueOnce(makeResponse(429, {}, { "retry-after": header }))
+      .mockResolvedValueOnce(makeResponse(200));
+
+    const pending = session.get("https://test.com/limited");
+    await jest.advanceTimersByTimeAsync(1999);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
+    expect((await pending).status).toBe(200);
+  });
+
+  test("освобождает слот перед ожиданием повторной попытки", async () => {
+    const session = SessionBuilder.create({ maxSockets: 1, retries: 1 });
+    mockFetch
+      .mockResolvedValueOnce(makeResponse(429, {}, { "retry-after": "5" }))
+      .mockResolvedValueOnce(makeResponse(200))
+      .mockResolvedValueOnce(makeResponse(200));
+
+    const limited = session.get("https://test.com/limited");
+    const next = session.post("https://test.com/next", {});
+    expect((await next).status).toBe(200);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    await jest.advanceTimersByTimeAsync(5000);
+    expect((await limited).status).toBe(200);
+    expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
+      "https://test.com/limited",
+      "https://test.com/next",
+      "https://test.com/limited",
+    ]);
   });
 });
 

@@ -116,13 +116,17 @@ console.log(`Страниц: ${catalog.pages}`);
 ### `WBPrivateAPI`
 
 ```js
-new WBPrivateAPI({ destination, wbaasToken? })
+new WBPrivateAPI({ destination, wbaasToken?, sessionOptions? })
 ```
 
 | Параметр | Тип | Описание |
 |----------|-----|----------|
 | `destination` | `object` | Направление доставки из `Constants.DESTINATIONS` |
 | `wbaasToken` | `string` | Токен. Если не передан, используется `WBAAS_TOKEN` или файл `.wbaas_token` |
+| `sessionOptions.maxSockets` | `number` | Число одновременных запросов к одному origin (по умолчанию 10) |
+| `sessionOptions.timeout` | `number` | Таймаут одной попытки в миллисекундах (по умолчанию 30 000). Отсчёт начинается, когда попытка получает слот |
+
+Когда запрос повторяется после HTTP 429 или 503, задержку задаёт корректный заголовок `Retry-After`.
 
 #### Поиск
 
