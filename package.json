@@ -34,7 +34,6 @@
   "homepage": "https://github.com/rrrublev/wb-private-api#readme",
   "dependencies": {
     "qs": "^6.17.2",
-    "string-format": "^2.0.0",
     "undici": "^8.14.1"
   },
   "devDependencies": {

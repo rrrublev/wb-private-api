@@ -1,4 +1,5 @@
 /* eslint-disable no-undef */
+const { format } = require("node:util");
 const Constants = require("../src/Constants");
 const Utils = require("../src/Utils");
 const WBPrivateAPI = require("../src/WBPrivateAPI");
@@ -29,19 +30,11 @@ async function httpGet(url, options = {}) {
 
 // Строит URL из шаблона Constants.URLS.PRODUCT.*/IMAGES.* для конкретного товара.
 // Использует ту же логику, что Utils.Card.imageURL: basket (zero-padded), vol, part.
-function buildProductUrl(template, productId, extra = {}) {
+function buildProductUrl(template, productId, ...extraArgs) {
   const basket = Utils.Card.getBasketNumber(productId); // "12" — уже zero-padded
   const vol = Math.floor(productId / 100000);
   const part = Math.floor(productId / 1000);
-  let url = template
-    .replace("{0}", basket)
-    .replace("{1}", vol)
-    .replace("{2}", part)
-    .replace("{3}", productId);
-  for (const [k, v] of Object.entries(extra)) {
-    url = url.replace(k, v);
-  }
-  return url;
+  return format(template, basket, vol, part, productId, ...extraArgs);
 }
 
 // Тестовые данные
@@ -119,7 +112,7 @@ describe("Тестирование URL из Constants.js", () => {
   describe("URLS.SUPPLIER", () => {
     test("Проверка URL информации о поставщике", async () => {
       const supplierId = TEST_DATA.suppliers.valid[0];
-      const url = Constants.URLS.SUPPLIER.INFO.replace("{0}", supplierId);
+      const url = format(Constants.URLS.SUPPLIER.INFO, supplierId);
       let result;
       try {
         result = await httpGet(url);
@@ -183,7 +176,7 @@ describe("Тестирование URL из Constants.js", () => {
 
     test("Проверка URL отгрузки поставщика", async () => {
       const supplierId = TEST_DATA.suppliers.valid[0];
-      const url = Constants.URLS.SUPPLIER.SHIPMENT.replace("{0}", supplierId);
+      const url = format(Constants.URLS.SUPPLIER.SHIPMENT, supplierId);
       let result;
       try {
         result = await httpGet(url, { headers: { "x-client-name": "site" } });
@@ -357,7 +350,7 @@ describe("Тестирование URL из Constants.js", () => {
       const imageOrder = 1;
 
       for (const imageType of ["TINY", "BIG", "SMALL", "MEDIUM"]) {
-        const url = buildProductUrl(Constants.URLS.IMAGES[imageType], productId, { "{4}": imageOrder });
+        const url = buildProductUrl(Constants.URLS.IMAGES[imageType], productId, imageOrder);
         let result;
         try {
           result = await httpGet(url);
@@ -395,7 +388,7 @@ describe("Тестирование URL из Constants.js", () => {
         expect(url).toBeDefined();
         expect(typeof url).toBe("string");
         expect(url.length).toBeGreaterThan(0);
-        if (!url.includes("{")) {
+        if (!url.includes("%s")) {
           expect(url).toMatch(/^https?:\/\//);
         }
         console.log(`✅ URL структура валидна: ${path} = ${url}`);
@@ -404,20 +397,19 @@ describe("Тестирование URL из Constants.js", () => {
 
     test("URL с плейсхолдерами должны содержать правильные маркеры", () => {
       const urlsWithPlaceholders = [
-        { path: "BRAND.IMAGE",       url: Constants.URLS.BRAND.IMAGE,       placeholders: ["{0}"] },
-        { path: "SUPPLIER.INFO",     url: Constants.URLS.SUPPLIER.INFO,     placeholders: ["{0}"] },
-        { path: "SUPPLIER.SHIPMENT", url: Constants.URLS.SUPPLIER.SHIPMENT, placeholders: ["{0}"] },
-        { path: "PRODUCT.CARD",      url: Constants.URLS.PRODUCT.CARD,      placeholders: ["{0}", "{1}", "{2}", "{3}"] },
-        { path: "PRODUCT.SELLERS",   url: Constants.URLS.PRODUCT.SELLERS,   placeholders: ["{0}", "{1}", "{2}", "{3}"] },
-        { path: "PRODUCT.FEEDBACKS", url: Constants.URLS.PRODUCT.FEEDBACKS, placeholders: ["{0}", "{1}"] },
-         { path: "PRODUCT.FEEDBACKS_STATIC", url: Constants.URLS.PRODUCT.FEEDBACKS_STATIC, placeholders: ["{0}", "{1}", "{2}", "{3}"] },
-        { path: "IMAGES.BIG",        url: Constants.URLS.IMAGES.BIG,        placeholders: ["{0}", "{1}", "{2}", "{3}", "{4}"] }
+        ["BRAND.IMAGE", Constants.URLS.BRAND.IMAGE, 1],
+        ["SUPPLIER.INFO", Constants.URLS.SUPPLIER.INFO, 1],
+        ["SUPPLIER.SHIPMENT", Constants.URLS.SUPPLIER.SHIPMENT, 1],
+        ["PRODUCT.CARD", Constants.URLS.PRODUCT.CARD, 4],
+        ["PRODUCT.SELLERS", Constants.URLS.PRODUCT.SELLERS, 4],
+        ["PRODUCT.FEEDBACKS", Constants.URLS.PRODUCT.FEEDBACKS, 2],
+        ["PRODUCT.FEEDBACKS_STATIC", Constants.URLS.PRODUCT.FEEDBACKS_STATIC, 4],
+        ["SEARCH.CATALOG", Constants.URLS.SEARCH.CATALOG, 1],
+        ["IMAGES.BIG", Constants.URLS.IMAGES.BIG, 5],
       ];
 
-      urlsWithPlaceholders.forEach(({ path, url, placeholders }) => {
-        placeholders.forEach(placeholder => {
-          expect(url).toContain(placeholder);
-        });
+      urlsWithPlaceholders.forEach(([path, url, placeholderCount]) => {
+        expect(url.match(/%s/g) ?? []).toHaveLength(placeholderCount);
         console.log(`✅ Плейсхолдеры валидны: ${path}`);
       });
     });

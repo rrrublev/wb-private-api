@@ -1,5 +1,5 @@
 /* eslint-disable no-nested-ternary */
-const format = require("string-format");
+const { format } = require("node:util");
 const Constants = require("./Constants");
 const SessionBuilder = require("./SessionBuilder");
 const WBFeedback = require("./WBFeedback");

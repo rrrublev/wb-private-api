@@ -1,5 +1,5 @@
 /* eslint-disable camelcase */
-const format = require("string-format");
+const { format } = require("node:util");
 const Constants = require("./Constants");
 const WBProduct = require("./WBProduct");
 const Utils = require("./Utils");

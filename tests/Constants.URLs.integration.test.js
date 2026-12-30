@@ -89,8 +89,8 @@ describe("Интеграционное тестирование URL с мето�
         expect(product._rawResponse).toBeDefined();
         
         // URL должны соответствовать константам
-        expect(Constants.URLS.PRODUCT.CARD).toContain("basket-{0}.wbbasket.ru");
-        expect(Constants.URLS.PRODUCT.SELLERS).toContain("basket-{0}.wbbasket.ru");
+        expect(Constants.URLS.PRODUCT.CARD).toContain("basket-%s.wbbasket.ru");
+        expect(Constants.URLS.PRODUCT.SELLERS).toContain("basket-%s.wbbasket.ru");
         expect(Constants.URLS.PRODUCT.DETAILS).toContain("card.wb.ru/cards/v4/detail");
         
         console.log("✅ URL товара соответствуют методам WBProduct");
@@ -114,8 +114,8 @@ describe("Интеграционное тестирование URL с мето�
         expect(imageUrl).toContain("wbbasket.ru");
         
         // Проверяем соответствие с константами
-        expect(Constants.URLS.IMAGES.BIG).toContain("basket-{0}.wbbasket.ru");
-        expect(Constants.URLS.IMAGES.BIG).toContain("images/big/{4}.webp");
+        expect(Constants.URLS.IMAGES.BIG).toContain("basket-%s.wbbasket.ru");
+        expect(Constants.URLS.IMAGES.BIG).toContain("images/big/%s.webp");
         
         console.log(`✅ URL изображений соответствует Utils: ${imageUrl}`);
       } catch (error) {
