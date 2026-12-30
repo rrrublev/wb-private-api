@@ -97,6 +97,8 @@ async function readResponseData(response, responseType = "auto") {
   return text;
 }
 
+const WB_WEB_ORIGIN = "https://www.wildberries.ru";
+
 // Домены из исходников WB (urls.json), для которых подтверждён proxy-путь /__internal/<subdomain>/
 const PROXY_DOMAINS = new Set([
   "catalog", "search", "card", "suggests",
@@ -110,7 +112,7 @@ function toProxyUrl(url) {
     /^https:\/\/([\w-]+)\.wb\.ru\//,
     (match, subdomain) =>
       PROXY_DOMAINS.has(subdomain)
-        ? `https://www.wildberries.ru/__internal/${subdomain}/`
+        ? `${WB_WEB_ORIGIN}/__internal/${subdomain}/`
         : match
   );
 }
@@ -131,7 +133,7 @@ class Session {
   }
 
   _hasToken() {
-    return !!this.defaults.headers.common["Cookie"];
+    return !!(this._antibotCookie || this.defaults.headers.common["Cookie"]);
   }
 
   resolveUrl(url) {
@@ -142,6 +144,26 @@ class Session {
     if (!this._requestLogger) return;
     const event = body === undefined ? { method, url } : { method, url, body };
     this._requestLogger(event);
+  }
+
+  _requestHeaders(url, headers, omitCookies = false) {
+    const merged = {
+      ...this._config.headers,
+      ...this.defaults.headers.common,
+      ...headers,
+    };
+    const cookieHeaders = Object.keys(merged).filter(name => name.toLowerCase() === "cookie");
+
+    if (omitCookies) {
+      for (const name of cookieHeaders) delete merged[name];
+    } else if (this._antibotCookie && cookieHeaders.length === 0) {
+      const target = URL.parse(url);
+      if (target?.protocol === "https:" && target.origin === WB_WEB_ORIGIN) {
+        merged.Cookie = this._antibotCookie;
+      }
+    }
+
+    return merged;
   }
 
   /** @returns {Promise<{status: number, data: any}>} */
@@ -159,17 +181,10 @@ class Session {
     // куда и проксируются __internal-эндпойнты. Признак — URL был переписан.
     const isInternal = resolved !== url;
 
-    const mergedHeaders = {
-      ...this._config.headers,
-      ...this.defaults.headers.common,
+    const mergedHeaders = this._requestHeaders(fullUrl, {
       ...(isInternal ? { deviceid: getDeviceId() } : {}),
       ...headers,
-    };
-    if (omitCookies) {
-      for (const name of Object.keys(mergedHeaders)) {
-        if (name.toLowerCase() === "cookie") delete mergedHeaders[name];
-      }
-    }
+    }, omitCookies);
 
     const retries = retryOptions?.retries ?? this._config.retries;
     const retryCondition =
@@ -242,12 +257,10 @@ class Session {
     const { headers = {}, retryOptions } = options;
     this._logRequest("POST", url, body);
 
-    const mergedHeaders = {
-      ...this._config.headers,
-      ...this.defaults.headers.common,
+    const mergedHeaders = this._requestHeaders(url, {
       "Content-Type": "application/json",
       ...headers,
-    };
+    });
 
     const retries = retryOptions?.retries ?? this._config.retries;
     const retryCondition =
@@ -352,13 +365,12 @@ class SessionBuilder {
   }
 
   /**
-   * Устанавливает антибот-токен в заголовок Cookie сессии.
-   * Только для запросов к wildberries.ru/__internal/*.
+   * Устанавливает антибот-токен для запросов к https://www.wildberries.ru.
    * @param {Session} session
    * @param {string} token — значение cookie x_wbaas_token
    */
   static setAntibotToken(session, token) {
-    session.defaults.headers.common["Cookie"] = `x_wbaas_token=${token}`;
+    session._antibotCookie = `x_wbaas_token=${token}`;
   }
 }
 
