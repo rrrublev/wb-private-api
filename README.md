@@ -39,7 +39,7 @@ node scripts/update-upstreams-routes.js
 1. Откройте [wildberries.ru](https://www.wildberries.ru) в браузере, дождитесь полной загрузки страницы
 2. Откройте DevTools (`F12`) → вкладка **Console**
 3. Вставьте и выполните содержимое файла [`scripts/get-wb-token.js`](https://github.com/rrrublev/wb-private-api/blob/main/scripts/get-wb-token.js)
-4. Скопируйте выведенную строку JSON и сохраните в файл `.wbaas_token` в корне проекта
+4. Скопируйте выведенную строку JSON и сохраните в файл `.wbaas_token` в рабочем каталоге приложения (`process.cwd()`)
 
 Токен действителен ~14 дней. По истечении повторите процедуру.
 
@@ -50,6 +50,10 @@ node scripts/update-upstreams-routes.js
 запроса требуется перезапуск процесса.
 
 **Использование токена в коде:**
+
+Если параметр `wbaasToken` не передан, библиотека сначала проверяет переменную
+окружения `WBAAS_TOKEN`, затем читает `.wbaas_token` в рабочем каталоге. При
+отсутствии файла в рабочем каталоге она ищет его в каталоге пакета.
 
 ```js
 // Вариант 1 — файл .wbaas_token подхватывается автоматически
@@ -118,7 +122,7 @@ new WBPrivateAPI({ destination, wbaasToken? })
 | Параметр | Тип | Описание |
 |----------|-----|----------|
 | `destination` | `object` | Направление доставки из `Constants.DESTINATIONS` |
-| `wbaasToken` | `string` | Токен. Если не передан — читается из `.wbaas_token` |
+| `wbaasToken` | `string` | Токен. Если не передан, используется `WBAAS_TOKEN` или файл `.wbaas_token` |
 
 #### Поиск
 
