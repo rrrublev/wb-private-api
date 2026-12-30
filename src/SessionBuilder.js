@@ -5,7 +5,8 @@ const { fetch, Agent } = require("undici");
 const { stringify } = require("qs");
 const Constants = require("./Constants");
 
-const TOKEN_FILE = path.resolve(__dirname, "../.wbaas_token");
+const TOKEN_FILENAME = ".wbaas_token";
+const PACKAGE_TOKEN_FILE = path.resolve(__dirname, "..", TOKEN_FILENAME);
 const DEVICE_ID_FILE = path.resolve(__dirname, "../.deviceid");
 let cachedDeviceId;
 
@@ -332,10 +333,21 @@ class SessionBuilder {
   }
 
   static readToken() {
-    try {
-      const data = JSON.parse(fs.readFileSync(TOKEN_FILE, "utf8"));
-      if (data.token && data.expires_at > Date.now()) return data.token;
-    } catch {}
+    const envToken = process.env.WBAAS_TOKEN;
+    if (envToken?.trim()) return envToken;
+
+    const projectTokenFile = path.resolve(process.cwd(), TOKEN_FILENAME);
+    for (const tokenFile of new Set([projectTokenFile, PACKAGE_TOKEN_FILE])) {
+      try {
+        const data = JSON.parse(fs.readFileSync(tokenFile, "utf8"));
+        if (typeof data?.token === "string" && data.token.trim() && data.expires_at > Date.now()) {
+          return data.token;
+        }
+        return null;
+      } catch (error) {
+        if (error.code !== "ENOENT") return null;
+      }
+    }
     return null;
   }
 

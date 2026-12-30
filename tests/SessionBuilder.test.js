@@ -73,6 +73,82 @@ describe("SessionBuilder.create()", () => {
   });
 });
 
+describe("SessionBuilder.readToken()", () => {
+  const fs = require("fs");
+  const path = require("path");
+  const projectRoot = path.resolve(__dirname, "../consumer-project");
+  const projectTokenFile = path.join(projectRoot, ".wbaas_token");
+  const packageTokenFile = path.resolve(__dirname, "../.wbaas_token");
+  const future = Number.MAX_SAFE_INTEGER;
+  let readTokenFixture;
+
+  beforeEach(() => {
+    jest.replaceProperty(process, "env", { ...process.env });
+    delete process.env.WBAAS_TOKEN;
+    jest.spyOn(process, "cwd").mockReturnValue(projectRoot);
+
+    const originalRead = fs.readFileSync.bind(fs);
+    readTokenFixture = jest.fn(file => {
+      if (file === packageTokenFile) return JSON.stringify({ token: "package-token", expires_at: future });
+      throw Object.assign(new Error("Missing project token"), { code: "ENOENT" });
+    });
+    jest.spyOn(fs, "readFileSync").mockImplementation((file, ...args) => {
+      if (file === projectTokenFile || file === packageTokenFile) return readTokenFixture(file);
+      return originalRead(file, ...args);
+    });
+  });
+
+  test("читает файл из рабочего каталога приложения", () => {
+    readTokenFixture.mockReturnValueOnce(JSON.stringify({ token: "project-token", expires_at: future }));
+
+    expect(SessionBuilder.readToken()).toBe("project-token");
+    expect(readTokenFixture.mock.calls).toEqual([[projectTokenFile]]);
+  });
+
+  test("читает файл рядом с пакетом, если в рабочем каталоге файла нет", () => {
+    expect(SessionBuilder.readToken()).toBe("package-token");
+    expect(readTokenFixture.mock.calls).toEqual([[projectTokenFile], [packageTokenFile]]);
+  });
+
+  test("переменная WBAAS_TOKEN имеет приоритет над файлами", () => {
+    process.env.WBAAS_TOKEN = "env-token";
+
+    expect(SessionBuilder.readToken()).toBe("env-token");
+    expect(readTokenFixture).not.toHaveBeenCalled();
+  });
+
+  test("явный параметр wbaasToken имеет приоритет над переменной окружения", () => {
+    const WBPrivateAPI = require("../src/WBPrivateAPI");
+    const setToken = jest.spyOn(SessionBuilder, "setAntibotToken");
+    process.env.WBAAS_TOKEN = "env-token";
+
+    const api = new WBPrivateAPI({ wbaasToken: "explicit-token" });
+
+    expect(setToken).toHaveBeenCalledWith(api.session, "explicit-token");
+    expect(readTokenFixture).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ["содержит битый JSON", "{broken"],
+    ["содержит просроченный токен", JSON.stringify({ token: "expired-token", expires_at: 1 })],
+    ["содержит токен неверного типа", JSON.stringify({ token: true, expires_at: future })],
+  ])("отклоняет файл, который %s", (_, content) => {
+    readTokenFixture.mockReturnValueOnce(content);
+
+    expect(SessionBuilder.readToken()).toBeNull();
+    expect(readTokenFixture.mock.calls).toEqual([[projectTokenFile]]);
+  });
+
+  test("не использует файл из пакета при ошибке доступа к проектному файлу", () => {
+    readTokenFixture.mockImplementationOnce(() => {
+      throw Object.assign(new Error("Access denied"), { code: "EACCES" });
+    });
+
+    expect(SessionBuilder.readToken()).toBeNull();
+    expect(readTokenFixture.mock.calls).toEqual([[projectTokenFile]]);
+  });
+});
+
 // ---------------------------------------------------------------------------
 
 describe("Session.get() — успешные запросы", () => {
