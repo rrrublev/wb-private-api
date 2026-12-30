@@ -66,8 +66,37 @@ function createHttpError(status, url, method, data) {
   return err;
 }
 
-function sleep(ms) {
-  return new Promise((resolve) => setTimeout(resolve, ms));
+const MAX_TIMER_DELAY = 0x7fffffff;
+const HTTP_DATE_FORMATS = [
+  /^[A-Za-z]{3}, \d{2} [A-Za-z]{3} \d{4} \d{2}:\d{2}:\d{2} GMT$/,
+  /^[A-Za-z]+, \d{2}-[A-Za-z]{3}-\d{2} \d{2}:\d{2}:\d{2} GMT$/,
+  /^[A-Za-z]{3} [A-Za-z]{3} (?: \d|\d{2}) \d{2}:\d{2}:\d{2} \d{4}$/,
+];
+
+async function sleep(ms) {
+  // Node's timers turn anything above MAX_TIMER_DELAY into a 1 ms wait.
+  while (ms > 0) {
+    const delay = Math.min(ms, MAX_TIMER_DELAY);
+    await new Promise(resolve => setTimeout(resolve, delay));
+    ms -= delay;
+  }
+}
+
+function getRetryDeadline(response) {
+  const { TOO_MANY_REQUESTS, SERVICE_UNAVAILABLE } = Constants.HTTP_STATUS;
+  if (response.status !== TOO_MANY_REQUESTS && response.status !== SERVICE_UNAVAILABLE) return undefined;
+
+  const value = response.headers.get("retry-after")?.trim();
+  if (!value) return undefined;
+  if (/^\d+$/.test(value)) {
+    const deadline = Date.now() + Number(value) * 1000;
+    return Number.isSafeInteger(deadline) ? deadline : undefined;
+  }
+  if (!HTTP_DATE_FORMATS.some(format => format.test(value))) return undefined;
+
+  // The obsolete asctime format omits the time zone, but HTTP dates are UTC.
+  const deadline = Date.parse(value.endsWith("GMT") ? value : `${value} GMT`);
+  return Number.isNaN(deadline) ? undefined : deadline;
 }
 
 function defaultRetryCondition(ctx) {
@@ -127,6 +156,7 @@ class Session {
       keepAliveMaxTimeout: 30000,
       connections: config.maxSockets,
     });
+    this._requestSlots = new Map();
     this.defaults = {
       headers: { common: {} },
     };
@@ -166,6 +196,29 @@ class Session {
     return merged;
   }
 
+  async _acquireRequestSlot(origin) {
+    let slots = this._requestSlots.get(origin);
+    if (!slots) {
+      slots = { active: 0, waiting: [] };
+      this._requestSlots.set(origin, slots);
+    }
+
+    if (slots.active < this._config.maxSockets) {
+      slots.active++;
+    } else {
+      await new Promise(resolve => slots.waiting.push(resolve));
+    }
+
+    return () => {
+      const next = slots.waiting.shift();
+      if (next) {
+        next();
+      } else if (--slots.active === 0) {
+        this._requestSlots.delete(origin);
+      }
+    };
+  }
+
   /** @returns {Promise<{status: number, data: any}>} */
   async get(url, options = {}) {
     const { params = {}, headers = {}, retryOptions, responseType = "auto", omitCookies = false } = options;
@@ -186,70 +239,7 @@ class Session {
       ...headers,
     }, omitCookies);
 
-    const retries = retryOptions?.retries ?? this._config.retries;
-    const retryCondition =
-      retryOptions?.retryCondition ??
-      defaultRetryCondition;
-
-    let lastError;
-    for (let attempt = 0; attempt <= retries; attempt++) {
-      if (attempt > 0) {
-        const delay = Math.min(Math.pow(2, attempt) * 1000 + Math.random() * 1000, 10000);
-        this._logger.debug("Retry attempt", { attempt, url });
-        await sleep(delay);
-      }
-
-      const startTime = Date.now();
-      let response;
-      try {
-        response = await fetch(fullUrl, {
-          method: "GET",
-          headers: mergedHeaders,
-          dispatcher: this._agent,
-          signal: AbortSignal.timeout(this._config.timeout),
-        });
-      } catch (error) {
-        lastError = error;
-        const shouldRetry =
-          attempt < retries &&
-          retryCondition({ status: null, error, attempt, url, method: "get" });
-        if (!shouldRetry) {
-          error.config = { url, method: "get" };
-          throw error;
-        }
-        continue;
-      }
-
-      const duration = Date.now() - startTime;
-      if (duration > 5000) {
-        this._logger.warn("Slow request detected", { url, duration });
-      }
-
-      if (response.status >= 200 && response.status < 300) {
-        const data = await readResponseData(response, responseType);
-        return { status: response.status, data };
-      }
-
-      const shouldRetry =
-        attempt < retries &&
-        retryCondition({ status: response.status, error: null, attempt, url, method: "get" });
-
-      const data = await readResponseData(response, responseType);
-
-      if (shouldRetry) {
-        lastError = createHttpError(response.status, url, "get", data);
-        continue;
-      }
-
-      const err = createHttpError(response.status, url, "get", data);
-      this._logger.error("Request failed", { url, status: response.status, data });
-      throw err;
-    }
-
-    if (lastError) {
-      lastError.config = { url, method: "get" };
-      throw lastError;
-    }
+    return this._request("get", url, fullUrl, { headers: mergedHeaders, retryOptions, responseType });
   }
 
   /** @returns {Promise<{status: number, data: any}>} */
@@ -262,63 +252,81 @@ class Session {
       ...headers,
     });
 
+    return this._request("post", url, url, { headers: mergedHeaders, body, retryOptions });
+  }
+
+  async _request(method, url, requestUrl, { headers, body, retryOptions, responseType }) {
+    const { maxSockets, timeout } = this._config;
+    const target = typeof requestUrl === "string" || requestUrl instanceof URL ? URL.parse(requestUrl) : null;
+    const limitRequests = (target?.protocol === "http:" || target?.protocol === "https:") &&
+      Number.isFinite(maxSockets) && maxSockets > 0;
     const retries = retryOptions?.retries ?? this._config.retries;
-    const retryCondition =
-      retryOptions?.retryCondition ??
-      defaultRetryCondition;
+    const retryCondition = retryOptions?.retryCondition ?? defaultRetryCondition;
 
     let lastError;
+    let retryDeadline;
     for (let attempt = 0; attempt <= retries; attempt++) {
       if (attempt > 0) {
-        const delay = Math.min(Math.pow(2, attempt) * 1000 + Math.random() * 1000, 10000);
+        const delay = retryDeadline === undefined
+          ? Math.min(Math.pow(2, attempt) * 1000 + Math.random() * 1000, 10000)
+          : Math.max(0, retryDeadline - Date.now());
         this._logger.debug("Retry attempt", { attempt, url });
         await sleep(delay);
       }
 
+      const release = limitRequests ? await this._acquireRequestSlot(target.origin) : undefined;
+      const startTime = Date.now();
       let response;
       try {
-        response = await fetch(url, {
-          method: "POST",
-          headers: mergedHeaders,
-          body: JSON.stringify(body),
-          dispatcher: this._agent,
-          signal: AbortSignal.timeout(this._config.timeout),
-        });
-      } catch (error) {
-        lastError = error;
+        try {
+          response = await fetch(requestUrl, {
+            method: method.toUpperCase(),
+            headers,
+            ...(method === "post" ? { body: JSON.stringify(body) } : {}),
+            dispatcher: this._agent,
+            signal: AbortSignal.timeout(timeout),
+          });
+        } catch (error) {
+          lastError = error;
+          if (attempt >= retries || !retryCondition({ status: null, error, attempt, url, method })) {
+            error.config = { url, method };
+            throw error;
+          }
+          retryDeadline = undefined;
+          continue;
+        }
+
+        const duration = Date.now() - startTime;
+        if (method === "get" && duration > 5000) {
+          this._logger.warn("Slow request detected", { url, duration });
+        }
+
+        if (response.status >= 200 && response.status < 300) {
+          const data = await readResponseData(response, responseType);
+          return { status: response.status, data };
+        }
+
         const shouldRetry =
           attempt < retries &&
-          retryCondition({ status: null, error, attempt, url, method: "post" });
+          retryCondition({ status: response.status, error: null, attempt, url, method });
+        retryDeadline = shouldRetry ? getRetryDeadline(response) : undefined;
+        const data = await readResponseData(response, responseType);
+        lastError = createHttpError(response.status, url, method, data);
         if (!shouldRetry) {
-          error.config = { url, method: "post" };
-          throw error;
+          this._logger.error("Request failed", { url, status: response.status, data });
+          throw lastError;
         }
-        continue;
+      } finally {
+        // A callback can throw before the response body has been consumed.
+        if (response?.body && !response.bodyUsed) {
+          await response.body.cancel().catch(() => {});
+        }
+        release?.();
       }
-
-      if (response.status >= 200 && response.status < 300) {
-        const data = await readResponseData(response);
-        return { status: response.status, data };
-      }
-
-      const shouldRetry =
-        attempt < retries &&
-        retryCondition({ status: response.status, error: null, attempt, url, method: "post" });
-
-      const data = await readResponseData(response);
-
-      if (shouldRetry) {
-        lastError = createHttpError(response.status, url, "post", data);
-        continue;
-      }
-
-      const err = createHttpError(response.status, url, "post", data);
-      this._logger.error("Request failed", { url, status: response.status, data });
-      throw err;
     }
 
     if (lastError) {
-      lastError.config = { url, method: "post" };
+      lastError.config = { url, method };
       throw lastError;
     }
   }
