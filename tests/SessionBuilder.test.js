@@ -103,6 +103,78 @@ describe("Session.get() — успешные запросы", () => {
   });
 });
 
+describe("Session — область действия x_wbaas_token", () => {
+  let session;
+
+  beforeEach(() => {
+    session = SessionBuilder.create({ retries: 0 });
+    SessionBuilder.setAntibotToken(session, "test-token");
+    mockFetch.mockResolvedValueOnce(makeResponse(200)).mockResolvedValueOnce(makeResponse(200));
+  });
+
+  test.each([
+    "https://cdn.example.com/reviews",
+    "https://feedback01.wbbasket.ru/reviews",
+    "https://questions.wildberries.ru/api/v1/questions",
+    "https://www.wildberries.ru.example.com/api",
+    "https://www.wildberries.ru:8443/api",
+    "http://www.wildberries.ru/api",
+  ])("не отправляет автоматически установленный токен на %s", async (url) => {
+    await session.get(url);
+    await session.post(url, {});
+
+    expect(mockFetch.mock.calls.map(([, options]) => options.headers.Cookie)).toEqual([
+      undefined,
+      undefined,
+    ]);
+  });
+
+  test("отправляет токен на разрешённый origin для GET и POST", async () => {
+    const url = "https://www.wildberries.ru:443/api";
+
+    await session.get(url);
+    await session.post(url, {});
+
+    expect(mockFetch.mock.calls.map(([, options]) => options.headers.Cookie)).toEqual([
+      "x_wbaas_token=test-token",
+      "x_wbaas_token=test-token",
+    ]);
+  });
+
+  test("сохраняет Cookie, заданную вызывающим кодом", async () => {
+    session.defaults.headers.common.Cookie = "session=test";
+    await session.get("https://cdn.example.com/reviews");
+    await session.post("https://cdn.example.com/reviews", {}, {
+      headers: { Cookie: "override=test" },
+    });
+
+    expect(mockFetch.mock.calls.map(([, options]) => options.headers.Cookie)).toEqual([
+      "session=test",
+      "override=test",
+    ]);
+  });
+
+  test("разрешает заменить токен явно заданной cookie без учёта регистра", async () => {
+    const url = "https://www.wildberries.ru/api";
+    await session.get(url, { headers: { cookie: "caller=test" } });
+    await session.post(url, {}, { headers: { cookie: "caller=test" } });
+
+    for (const [, { headers }] of mockFetch.mock.calls) {
+      expect(headers).not.toHaveProperty("Cookie");
+      expect(headers.cookie).toBe("caller=test");
+    }
+  });
+
+  test("учитывает omitCookies для разрешённого origin только в текущем запросе", async () => {
+    const url = "https://www.wildberries.ru/api";
+    await session.get(url, { omitCookies: true });
+    await session.get(url);
+
+    expect(mockFetch.mock.calls[0][1].headers).not.toHaveProperty("Cookie");
+    expect(mockFetch.mock.calls[1][1].headers.Cookie).toBe("x_wbaas_token=test-token");
+  });
+});
+
 describe("Session.get() — кодирование параметров URL", () => {
   test.each([
     "джинсы мужские",
@@ -174,6 +246,13 @@ describe("Session.get() — кеш deviceid", () => {
       "site_0123456789abcdef0123456789abcdef",
       "site_0123456789abcdef0123456789abcdef",
     ]);
+    expect(isolatedFetch).toHaveBeenNthCalledWith(
+      1,
+      "https://www.wildberries.ru/__internal/search/search",
+      expect.objectContaining({
+        headers: expect.objectContaining({ Cookie: "x_wbaas_token=test-token" }),
+      }),
+    );
     expect(read.mock.calls.filter(([file]) => isDeviceFile(file))).toHaveLength(1);
   });
 
