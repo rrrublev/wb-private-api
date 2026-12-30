@@ -6,6 +6,13 @@ NodeJS модуль. Работает через приватное API Wildberr
 
 [![NPM](https://nodei.co/npm/@rrrublev/wb-private-api.png)](https://www.npmjs.com/package/@rrrublev/wb-private-api)
 
+> [!TIP]
+> **Wild Tracer — мониторинг товаров Wildberries для Windows**
+>
+> Отслеживайте товары и анализируйте их в локальном приложении.
+>
+> **[Скачать бесплатную демоверсию](https://github.com/rblv/wild-tracer/releases/latest)** · [О проекте](https://github.com/rblv/wild-tracer)
+
 ## Установка
 
 ```bash
