@@ -1,4 +1,5 @@
 /* eslint-disable no-undef */
+const { format } = require("node:util");
 const Constants = require("../src/Constants");
 const { Card } = require("../src/Utils");
 const WBProduct = require("../src/WBProduct");
@@ -41,11 +42,8 @@ describe("Утилиты для работы с URL из Constants", () => {
       const supplierIds = [1136572, 18740, 206198, 244907];
 
       supplierIds.forEach((supplierId) => {
-        const infoUrl = Constants.URLS.SUPPLIER.INFO.replace("{0}", supplierId);
-        const shipmentUrl = Constants.URLS.SUPPLIER.SHIPMENT.replace(
-          "{0}",
-          supplierId,
-        );
+        const infoUrl = format(Constants.URLS.SUPPLIER.INFO, supplierId);
+        const shipmentUrl = format(Constants.URLS.SUPPLIER.SHIPMENT, supplierId);
 
         expect(infoUrl).toContain(`supplier-by-id/${supplierId}.json`);
         expect(shipmentUrl).toContain(`suppliers/${supplierId}`);
@@ -89,13 +87,10 @@ describe("Утилиты для работы с URL из Constants", () => {
       ];
 
       urlsWithPlaceholders.forEach(({ name, template, params }) => {
-        let url = template;
-        params.forEach((param, index) => {
-          url = url.replace(`{${index}}`, param).replace("{}", param);
-        });
+        const url = format(template, ...params);
 
         // После замены не должно остаться плейсхолдеров
-        expect(url).not.toMatch(/\{[0-9]*\}/);
+        expect(url).not.toContain("%s");
         expect(url).toContain(params[0].toString());
 
         console.log(`✅ ${name}: плейсхолдеры заменены корректно`);
@@ -107,7 +102,7 @@ describe("Утилиты для работы с URL из Constants", () => {
       const allUrls = getAllUrlsFromConstants();
 
       allUrls.forEach(({ path, url }) => {
-        if (!url.includes("{")) {
+        if (!url.includes("%s")) {
           // Только для URL без плейсхолдеров
           expect(url).toMatch(/^https:\/\//);
           console.log(`✅ ${path}: использует HTTPS`);
@@ -153,7 +148,7 @@ describe("Утилиты для работы с URL из Constants", () => {
       const invalidSupplierIds = [0, -1, null, undefined, "", "abc"];
 
       invalidSupplierIds.forEach((invalidId) => {
-        const infoUrl = Constants.URLS.SUPPLIER.INFO.replace("{0}", invalidId);
+        const infoUrl = format(Constants.URLS.SUPPLIER.INFO, invalidId);
 
         // URL должен быть построен, но может быть некорректным
         expect(infoUrl).toBeDefined();

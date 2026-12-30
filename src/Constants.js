@@ -101,9 +101,9 @@ module.exports = {
   URLS: {
     MAIN_MENU: "https://static-basket-01.wbbasket.ru/vol0/data/main-menu-ru-ru-v3.json",
     BRAND: {
-      INFO_BY_NAME: "https://static-basket-01.wbbasket.ru/vol0/data/brands/{0}.json",
-      INFO: "https://static-basket-01.wbbasket.ru/vol0/data/brands-by-id/{0}.json",
-      IMAGE: "https://static-basket-01.wbbasket.ru/vol0/brand-flow-logos/by-id/{0}.webp",
+      INFO_BY_NAME: "https://static-basket-01.wbbasket.ru/vol0/data/brands/%s.json",
+      INFO: "https://static-basket-01.wbbasket.ru/vol0/data/brands-by-id/%s.json",
+      IMAGE: "https://static-basket-01.wbbasket.ru/vol0/brand-flow-logos/by-id/%s.webp",
       CATALOG: "https://catalog.wb.ru/brands/v4/catalog",
       CATALOG_INTERNAL: "https://www.wildberries.ru/__internal/catalog/brands/v4/catalog",
       ENRICH: "https://user-data-syncer.wb.ru/sellers/api/v1/enrich_brands",
@@ -111,26 +111,26 @@ module.exports = {
       FILTERS_INTERNAL: "https://www.wildberries.ru/__internal/catalog/brands/v8/filters",
     },
     SUPPLIER: {
-      INFO: "https://static-basket-01.wbbasket.ru/vol0/data/supplier-by-id/{0}.json",
-      STOREFRONT: "https://static-basket-01.wbbasket.ru/vol0/constructor-api/shops/v3/{0}.json",
+      INFO: "https://static-basket-01.wbbasket.ru/vol0/data/supplier-by-id/%s.json",
+      STOREFRONT: "https://static-basket-01.wbbasket.ru/vol0/constructor-api/shops/v3/%s.json",
       CATALOG: "https://catalog.wb.ru/sellers/v4/catalog",
       CATALOG_INTERNAL: "https://www.wildberries.ru/__internal/catalog/sellers/v4/catalog",
       FILTERS: "https://catalog.wb.ru/sellers/v8/filters",
       FILTERS_INTERNAL: "https://www.wildberries.ru/__internal/catalog/sellers/v8/filters",
-      SHIPMENT: "https://suppliers-shipment-2.wildberries.ru/api/v1/suppliers/{0}",
+      SHIPMENT: "https://suppliers-shipment-2.wildberries.ru/api/v1/suppliers/%s",
     },
     PROMOS: "https://www.wildberries.ru/webapi/settings/promo/get",
     PRODUCT: {
-      CONTENT: "https://wbx-content-v2.wbstatic.net/ru/{0}.json",
-      CARD: "https://basket-{0}.wbbasket.ru/vol{1}/part{2}/{3}/info/ru/card.json",
-      SELLERS: "https://basket-{0}.wbbasket.ru/vol{1}/part{2}/{3}/info/sellers.json",
-      PRICE_HISTORY: "https://basket-{0}.wbbasket.ru/vol{1}/part{2}/{3}/info/price-history.json",
-      CERTIFICATE: "https://basket-{0}.wbbasket.ru/vol{1}/part{2}/{3}/info/certificate.json",
-      EXTRADATA: "https://www.wildberries.ru/webapi/product/{0}/data",
+      CONTENT: "https://wbx-content-v2.wbstatic.net/ru/%s.json",
+      CARD: "https://basket-%s.wbbasket.ru/vol%s/part%s/%s/info/ru/card.json",
+      SELLERS: "https://basket-%s.wbbasket.ru/vol%s/part%s/%s/info/sellers.json",
+      PRICE_HISTORY: "https://basket-%s.wbbasket.ru/vol%s/part%s/%s/info/price-history.json",
+      CERTIFICATE: "https://basket-%s.wbbasket.ru/vol%s/part%s/%s/info/certificate.json",
+      EXTRADATA: "https://www.wildberries.ru/webapi/product/%s/data",
       DETAILS: "https://card.wb.ru/cards/v4/detail",
       DETAILS_INTERNAL: "https://www.wildberries.ru/__internal/card/cards/v4/detail",
-      FEEDBACKS: "https://feedbacks{0}.wb.ru/feedbacks/v2/{1}",
-      FEEDBACKS_STATIC: "https://feedback01.wbbasket.ru/vol{0}/part{1}/{2}/reviews/v1/ru/ru/imt/list/date/{3}.json",
+      FEEDBACKS: "https://feedbacks%s.wb.ru/feedbacks/v2/%s",
+      FEEDBACKS_STATIC: "https://feedback01.wbbasket.ru/vol%s/part%s/%s/reviews/v1/ru/ru/imt/list/date/%s.json",
       QUESTIONS: "https://questions.wildberries.ru/api/v1/questions",
       DELIVERYDATA: "https://card.wb.ru/cards/list",
     },
@@ -138,17 +138,17 @@ module.exports = {
       SIMILAR_BY_NM: "https://in-similar.wildberries.ru/",
       EXACTMATCH: "https://search.wb.ru/exactmatch/ru/common/v18/search",
       EXACTMATCH_INTERNAL: "https://www.wildberries.ru/__internal/search/exactmatch/ru/common/v18/search",
-      CATALOG: "https://wbxcatalog-ru.wildberries.ru/{}/catalog",
+      CATALOG: "https://wbxcatalog-ru.wildberries.ru/%s/catalog",
       HINT: "https://suggests.wb.ru/suggests/api/v7/hint",
       HINT_INTERNAL: "https://www.wildberries.ru/__internal/suggests/suggests/api/v7/hint",
       LIST: "https://card.wb.ru/cards/v4/list",
       LIST_INTERNAL: "https://www.wildberries.ru/__internal/card/cards/v4/list",
     },
     IMAGES: {
-      TINY: "https://basket-{0}.wbbasket.ru/vol{1}/part{2}/{3}/images/tm/{4}.webp", // 900x1200
-      BIG: "https://basket-{0}.wbbasket.ru/vol{1}/part{2}/{3}/images/big/{4}.webp", // 900x1200
-      SMALL: "https://basket-{0}.wbbasket.ru/vol{1}/part{2}/{3}/images/c246x328/{4}.webp", // 900x1200
-      MEDIUM: "https://basket-{0}.wbbasket.ru/vol{1}/part{2}/{3}/images/c516x688/{4}.webp", // 900x1200
+      TINY: "https://basket-%s.wbbasket.ru/vol%s/part%s/%s/images/tm/%s.webp", // 900x1200
+      BIG: "https://basket-%s.wbbasket.ru/vol%s/part%s/%s/images/big/%s.webp", // 900x1200
+      SMALL: "https://basket-%s.wbbasket.ru/vol%s/part%s/%s/images/c246x328/%s.webp", // 900x1200
+      MEDIUM: "https://basket-%s.wbbasket.ru/vol%s/part%s/%s/images/c516x688/%s.webp", // 900x1200
       FEEDBACK_BASE: "https://feedbackphotos.wbstatic.net/",
     },
     // vol   = nm_id % 144
@@ -157,9 +157,9 @@ module.exports = {
     // Source: WB urlVideoProduct() in product_dist JS
     VIDEO: {
       // HLS playlist (m3u8). WB always requests "1440p". Use Utils.Card.videoURL(id, "hls")
-      HLS: "https://videonme-basket-{0}.wbbasket.ru/vol{1}/part{2}/{3}/hls/{4}/index.m3u8",
+      HLS: "https://videonme-basket-%s.wbbasket.ru/vol%s/part%s/%s/hls/%s/index.m3u8",
       // MP4 preview. WB hardcodes "1.mp4" and "360p". Use Utils.Card.videoURL(id, "mp4")
-      MP4: "https://videonme-basket-{0}.wbbasket.ru/vol{1}/part{2}/{3}/mp4/{4}/1.mp4",
+      MP4: "https://videonme-basket-%s.wbbasket.ru/vol%s/part%s/%s/mp4/%s/1.mp4",
     },
   },
   APPTYPES: {

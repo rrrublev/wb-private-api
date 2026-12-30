@@ -1,5 +1,5 @@
 /* eslint-disable no-nested-ternary */
-const format = require("string-format");
+const { format } = require("node:util");
 const Constants = require("./Constants");
 const { MEDIA_BASKET_RANGES, VIDEO_BASKET_RANGES } = require("./UpstreamRoutes");
 
@@ -25,9 +25,13 @@ const imageURL = (productId, imageType = "SMALL", order = 1) => {
   const part = Math.floor(productId / 1000);
   const basket = getBasketNumber(productId);
   const random = Date.now();
-  const URL = Constants.URLS.IMAGES[imageType];
+  const template = Constants.URLS.IMAGES[imageType];
+  if (typeof template !== "string") throw new TypeError("Invalid image type");
 
-  return `${format(URL, basket, vol, part, productId, order)}?r=${random}`;
+  const url = template.includes("%s")
+    ? format(template, basket, vol, part, productId, order)
+    : template;
+  return `${url}?r=${random}`;
 };
 
 const feedbacksURL = (imtId) => {

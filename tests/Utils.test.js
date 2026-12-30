@@ -14,6 +14,14 @@ describe("Проверка утилит Card", () => {
     const url = Utils.Card.imageURL(177899980, "BIG", 3);
     expect(url).toContain(testurl);
   });
+  test("Card.imageURL() сохраняет URL без плейсхолдеров", () => {
+    expect(Utils.Card.imageURL(177899980, "FEEDBACK_BASE")).toMatch(
+      /^https:\/\/feedbackphotos\.wbstatic\.net\/\?r=\d+$/,
+    );
+  });
+  test("Card.imageURL() выбрасывает TypeError для неизвестного типа изображения", () => {
+    expect(() => Utils.Card.imageURL(177899980, "UNKNOWN")).toThrow(TypeError);
+  });
   test("Проверка метода getBasketNumber() генерации Basket номера по Артикулу товара", () => {
     const skus = [
       14381552, 14411552, 28910126, 71840112, 72232256, 101032256, 106332256,
