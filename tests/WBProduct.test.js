@@ -59,9 +59,9 @@ describe("Проверка класса WBProduct", () => {
   test("Проверка метода .getStocks() на возврат данных об остатках товара на складах", async () => {
     if (!product) return;
     try {
-      await product.getStocks();
-      console.log("totalQuantity: " + product.totalQuantity);
-      expect(product.totalQuantity).toBeGreaterThanOrEqual(0);
+      const stocks = await product.getStocks();
+      expect(Array.isArray(stocks)).toBe(true);
+      expect(product.totalStocks).toBeGreaterThanOrEqual(0);
     } catch (error) {
       if (error.response?.status === 404) {
         console.log("⚠️  API эндпоинт getStocks временно недоступен (404)");

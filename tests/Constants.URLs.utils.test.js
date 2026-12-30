@@ -1,127 +1,40 @@
 /* eslint-disable no-undef */
 const Constants = require("../src/Constants");
 const { Card } = require("../src/Utils");
+const WBProduct = require("../src/WBProduct");
 
 describe("Утилиты для работы с URL из Constants", () => {
   describe("URL Builder - вспомогательные функции", () => {
-    // Функция для построения URL товара
-    function buildProductURL(productId, urlTemplate) {
-      const limits = [0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8];
-      const sku = String(productId);
-      const basketNumber = getBasketNumber(productId);
-      const vol = sku.length > 5 ? sku.substring(0, limits[sku.length]) : 0;
-      const part = sku.substring(0, limits[sku.length + 2]);
+    test.each([
+      [177899980, "basket-12.wbbasket.ru/vol1778/part177899"],
+      [60059650, "basket-04.wbbasket.ru/vol600/part60059"],
+      [304390393, "basket-18.wbbasket.ru/vol3043/part304390"],
+      [67858518, "basket-04.wbbasket.ru/vol678/part67858"],
+      [313669313, "basket-19.wbbasket.ru/vol3136/part313669"],
+      [960599999, "basket-40.wbbasket.ru/vol9605/part960599"],
+      [960600000, "basket-41.wbbasket.ru/vol9606/part960600"],
+    ])("строит URL карточки товара %s", async (productId, route) => {
+      const session = { get: jest.fn().mockResolvedValue({ data: {} }) };
+      const product = new WBProduct(productId, { session });
 
-      return urlTemplate
-        .replace("{0}", basketNumber < 10 ? `0${basketNumber}` : basketNumber)
-        .replace("{1}", vol)
-        .replace("{2}", part)
-        .replace("{3}", productId);
-    }
+      await product.getProductData();
 
-    // Функция для получения номера корзины
-    function getBasketNumber(productId) {
-      const BASKETS = [
-        [0, 143], // basket-01
-        [144, 287], // basket-02
-        [288, 431], // basket-03
-        [432, 719], // basket-04
-        [720, 1007], // basket-05
-        [1008, 1061], // basket-06
-        [1062, 1115], // basket-07
-        [1116, 1169], // basket-08
-        [1170, 1313], // basket-09
-        [1314, 1601], // basket-10
-        [1602, 1655], // basket-11
-        [1656, 1919], // basket-12
-        [1920, 2045], // basket-13
-        [2046, 2189], // basket-14
-        [2190, 2405], // basket-15
-        [2406, 2621], // basket-16
-        [2622, 2837], // basket-17
-        [2838, 3053], // basket-18
-        [3054, 3269], // basket-19
-        [3270, 3485], // basket-20
-        [3486, 3701], // basket-21
-        [3702, 3917], // basket-22
-        [3918, 4133], // basket-23
-        [4134, 4349], // basket-24
-        [4350, 4565], // basket-25
-        [4566, 4877], // basket-26
-        [4878, 5189], // basket-27
-        [5190, 5501], // basket-28
-        [5502, 5813], // basket-29
-        [5814, 6125], // basket-30
-        [6126, 6437], // basket-31
-        [6438, 6749], // basket-32
-        [6750, 7061], // basket-33
-        [7062, 7373], // basket-34
-        [7374, 7685], // basket-35
-        [7686, 7997], // basket-36
-        [7998, 8309], // basket-37
-        [8310, 8741], // basket-38
-        [8742, 9173], // basket-39
-        [9174, 9605], // basket-40
-      ];
-
-      const vol = parseInt(productId / 100000, 10);
-      const basket = BASKETS.reduce((accumulator, current, index) => {
-        if (vol >= current[0] && vol <= current[1]) {
-          return index + 1;
-        }
-        return accumulator;
-      }, 1);
-      return basket;
-    }
-
-    test("Корректное построение URL карточки товара", () => {
-      const testProductIds = [
-        177899980, 60059650, 304390393, 67858518, 313669313,
-      ];
-
-      testProductIds.forEach((productId) => {
-        const url = buildProductURL(productId, Constants.URLS.PRODUCT.CARD);
-        const actualBasket = getBasketNumber(productId);
-        const limits = [0, 0, 0, 0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8];
-        const sku = String(productId);
-        const actualVol =
-          sku.length > 5 ? sku.substring(0, limits[sku.length]) : 0;
-        const actualPart = sku.substring(0, limits[sku.length + 2]);
-
-        // Проверяем что URL содержит правильные компоненты
-        expect(url).toContain(
-          `basket-${actualBasket < 10 ? "0" + actualBasket : actualBasket}`,
-        );
-        expect(url).toContain(`vol${actualVol}`);
-        expect(url).toContain(`part${actualPart}`);
-        expect(url).toContain(`${productId}`);
-
-        console.log(
-          `✅ Товар ${productId}: корзина ${actualBasket}, vol ${actualVol}, part ${actualPart}`,
-        );
-        console.log(`   URL: ${url}`);
-      });
+      expect(session.get).toHaveBeenCalledWith(
+        `https://${route}/${productId}/info/ru/card.json`,
+      );
     });
 
-    test("Корректное построение URL изображений товара", () => {
-      const productId = 313669313;
-      const imageTypes = ["TINY", "BIG", "SMALL", "MEDIUM"];
+    test.each([
+      ["TINY", "tm"],
+      ["BIG", "big"],
+      ["SMALL", "c246x328"],
+      ["MEDIUM", "c516x688"],
+    ])("строит URL изображения товара в размере %s", (imageType, sizePath) => {
+      const url = new URL(Card.imageURL(313669313, imageType));
 
-      imageTypes.forEach((imageType) => {
-        const url = buildProductURL(
-          productId,
-          Constants.URLS.IMAGES[imageType],
-        ).replace("{4}", "1"); // Номер изображения
-
-        expect(url).toContain("basket-19"); // Корзина для этого товара
-        expect(url).toContain("vol3136");
-        expect(url).toContain("part313669");
-        expect(url).toContain("313669313");
-        expect(url).toContain("images");
-        expect(url).toContain(".webp");
-
-        console.log(`✅ ${imageType}: ${url}`);
-      });
+      expect(`${url.origin}${url.pathname}`).toBe(
+        `https://basket-19.wbbasket.ru/vol3136/part313669/313669313/images/${sizePath}/1.webp`,
+      );
     });
 
     test("Корректное построение URL поставщика", () => {
@@ -227,29 +140,13 @@ describe("Утилиты для работы с URL из Constants", () => {
   });
 
   describe("Тестирование граничных случаев", () => {
-    test("Обработка товаров с разной длиной ID", () => {
-      const testCases = [
-        { productId: 123, description: "Короткий ID (3 цифры)" },
-        { productId: 12345, description: "Средний ID (5 цифр)" },
-        { productId: 1234567, description: "Длинный ID (7 цифр)" },
-        { productId: 123456789, description: "Очень длинный ID (9 цифр)" },
-      ];
-
-      testCases.forEach(({ productId, description }) => {
-        try {
-          const basketNumber = getBasketNumber(productId);
-          expect(basketNumber).toBeGreaterThan(0);
-          expect(basketNumber).toBeLessThanOrEqual(16);
-
-          console.log(
-            `✅ ${description}: ID ${productId} -> корзина ${basketNumber}`,
-          );
-        } catch (error) {
-          console.log(
-            `⚠️  ${description}: ошибка для ID ${productId} - ${error.message}`,
-          );
-        }
-      });
+    test.each([
+      [123, "01"],
+      [12345, "01"],
+      [1234567, "01"],
+      [123456789, "09"],
+    ])("определяет корзину товара %s", (productId, basket) => {
+      expect(Card.getBasketNumber(productId)).toBe(basket);
     });
 
     test("Обработка некорректных ID поставщиков", () => {
@@ -298,35 +195,5 @@ describe("Утилиты для работы с URL из Constants", () => {
 
     extractUrls(Constants.URLS);
     return urls;
-  }
-
-  function getBasketNumber(productId) {
-    const BASKETS = [
-      [0, 143],
-      [144, 287],
-      [288, 431],
-      [432, 719],
-      [720, 1007],
-      [1008, 1061],
-      [1062, 1115],
-      [1116, 1169],
-      [1170, 1313],
-      [1314, 1601],
-      [1602, 1655],
-      [1656, 1919],
-      [1920, 2045],
-      [2046, 2189],
-      [2091, 2405],
-      [2406, 2621],
-    ];
-
-    const vol = parseInt(productId / 100000, 10);
-    const basket = BASKETS.reduce((accumulator, current, index) => {
-      if (vol >= current[0] && vol <= current[1]) {
-        return index + 1;
-      }
-      return accumulator;
-    }, 1);
-    return basket;
   }
 });
